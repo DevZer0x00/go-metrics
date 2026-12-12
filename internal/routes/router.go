@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"go-metrics/internal/event"
 	"go-metrics/internal/handler"
 	"go-metrics/internal/http/middleware"
 	"go-metrics/internal/service"
@@ -10,8 +11,8 @@ import (
 	"github.com/rs/zerolog"
 )
 
-func NewRouter(metricsService *service.MetricsService, hashKey string, pinger service.Pinger, logger *zerolog.Logger) *chi.Mux {
-	updateHandler := handler.NewUpdateMetricsHandler(metricsService, logger)
+func NewRouter(dispatcher *event.Dispatcher, metricsService *service.MetricsService, hashKey string, pinger service.Pinger, logger *zerolog.Logger) *chi.Mux {
+	updateHandler := handler.NewUpdateMetricsHandler(dispatcher, metricsService, logger)
 	getHandler := handler.NewGetMetricsHandler(metricsService, logger)
 	systemHandler := handler.NewSystemHandler(pinger, logger)
 
