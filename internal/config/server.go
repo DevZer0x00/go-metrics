@@ -26,10 +26,16 @@ type ServerDatabasePersistense struct {
 	DSN string `env:"DATABASE_DSN"`
 }
 
+type ServerAudit struct {
+	FilePath string `env:"AUDIT_FILE"`
+	URL      string `env:"AUDIT_URL"`
+}
+
 type ServerConfig struct {
 	Addr          *ServerAddr
 	Persistence   *ServerPersistence
 	HeaderHashKey string `env:"KEY"`
+	Audit         *ServerAudit
 }
 
 func ParseServerOptions(environments []string, arguments []string) (*ServerConfig, error) {
@@ -47,6 +53,10 @@ func ParseServerOptions(environments []string, arguments []string) (*ServerConfi
 			},
 			Interval: 300,
 		},
+		Audit: &ServerAudit{
+			FilePath: "",
+			URL:      "",
+		},
 	}
 
 	fs := flag.NewFlagSet("", flag.ContinueOnError)
@@ -59,6 +69,9 @@ func ParseServerOptions(environments []string, arguments []string) (*ServerConfi
 	fs.StringVar(&cfg.Persistence.Database.DSN, "d", cfg.Persistence.Database.DSN, "database connection string")
 
 	fs.StringVar(&cfg.HeaderHashKey, "k", cfg.HeaderHashKey, "header hash key")
+
+	fs.StringVar(&cfg.Audit.FilePath, "audit-file", cfg.Audit.FilePath, "audit file path")
+	fs.StringVar(&cfg.Audit.URL, "audit-url", cfg.Audit.URL, "audit url")
 
 	err := fs.Parse(arguments)
 	if err != nil {
