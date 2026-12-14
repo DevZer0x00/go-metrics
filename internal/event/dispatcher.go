@@ -55,7 +55,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, event Event) error {
 		err := func() (err error) {
 			defer func() {
 				if r := recover(); r != nil {
-					err = fmt.Errorf("Recovered from panic: %v on event %q\n%s", r, event.Name(), debug.Stack())
+					err = fmt.Errorf("recovered from panic: %v on event %q\n%s", r, event.Name(), debug.Stack())
 				}
 			}()
 

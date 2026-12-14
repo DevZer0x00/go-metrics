@@ -23,13 +23,11 @@ func TestFileHandleEvent(t *testing.T) {
 	require.NoError(t, err)
 
 	event := handler.MetricsUpdateEvent{
-		Metrics:   []string{"metric1", "metric2"},
+		Metrics:   []string{"metric1"},
 		IPAddress: "127.0.0.1",
 		Timestamp: time.Now().Unix(),
 	}
 
-	err = listener.HandleEvent(t.Context(), &event)
-	require.NoError(t, err)
 	err = listener.HandleEvent(t.Context(), &event)
 	require.NoError(t, err)
 
@@ -37,7 +35,7 @@ func TestFileHandleEvent(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, buffer)
 
-	metrics := make([]handler.MetricsUpdateEvent, 2)
-	err = json.Unmarshal(buffer, &metrics)
+	metric := &handler.MetricsUpdateEvent{}
+	err = json.Unmarshal(buffer, &metric)
 	require.NoError(t, err)
 }

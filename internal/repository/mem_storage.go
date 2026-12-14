@@ -5,11 +5,13 @@ import (
 	"go-metrics/internal/model"
 	"maps"
 	"slices"
+	"sync"
 )
 
 type MemStorage struct {
 	counter map[string]*model.Metric
 	gauge   map[string]*model.Metric
+	mx      sync.RWMutex
 }
 
 func NewMemStorage() *MemStorage {
@@ -37,7 +39,10 @@ func (ms *MemStorage) GetOrRegister(ctx context.Context, mtype, name string) (*m
 
 	var err error
 
+	ms.mx.RLock()
 	metrics, ok := ms.getMetricMapByType(mtype)[hash]
+	ms.mx.RUnlock()
+
 	if !ok {
 		metrics = model.NewMetric(name, mtype)
 		err = ms.Save(ctx, metrics)
@@ -50,12 +55,18 @@ func (ms *MemStorage) GetOrRegister(ctx context.Context, mtype, name string) (*m
 }
 
 func (ms *MemStorage) Save(ctx context.Context, metric *model.Metric) error {
+	ms.mx.Lock()
+	defer ms.mx.Unlock()
+
 	ms.getMetricMapByType(metric.MType)[metric.Hash()] = metric
 
 	return nil
 }
 
 func (ms *MemStorage) UpdateAndSaveBatch(ctx context.Context, metrics []*model.Metric) error {
+	ms.mx.Lock()
+	defer ms.mx.Unlock()
+
 	for _, metric := range metrics {
 		ms.getMetricMapByType(metric.MType)[metric.Hash()] = metric
 	}
@@ -64,6 +75,9 @@ func (ms *MemStorage) UpdateAndSaveBatch(ctx context.Context, metrics []*model.M
 }
 
 func (ms *MemStorage) Has(ctx context.Context, mtype, name string) (bool, error) {
+	ms.mx.RLock()
+	defer ms.mx.RUnlock()
+
 	hash := model.GetMetricHash(name)
 	_, ok := ms.getMetricMapByType(mtype)[hash]
 
@@ -71,6 +85,9 @@ func (ms *MemStorage) Has(ctx context.Context, mtype, name string) (bool, error)
 }
 
 func (ms *MemStorage) All(ctx context.Context) ([]*model.Metric, error) {
+	ms.mx.RLock()
+	defer ms.mx.RUnlock()
+
 	res := make([]*model.Metric, 0, len(ms.counter)+len(ms.gauge))
 
 	res = append(res, slices.Collect(maps.Values(ms.counter))...)

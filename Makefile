@@ -2,7 +2,24 @@ include .env
 
 MIGRATION_NAME := $(word 2, $(MAKECMDGOALS))
 
-.PHONY: migration_up migration_create
+.PHONY: migration_up migration_create test_unit test_integration coverage cover_total coverage_html
+
+test_unit:
+	go test -count=1 ./...
+
+test_integration:
+	@set -a && . ./.env && set +a && go test -tags=integration -p 1 -parallel 1 -count=1 ./...
+
+coverage:
+	@set -a && . ./.env && set +a && go test -tags=integration -p 1 -parallel 1 -count=1 -coverprofile=coverage.out ./...
+	grep -vE "mock|\.gen\.go" coverage.out > coverage.filtered.out
+
+coverage_html: coverage
+	go tool cover -html=coverage.filtered.out
+
+cover_total: coverage
+	@go tool cover -func=coverage.filtered.out | grep total
+	@rm coverage.out coverage.filtered.out
 
 migration_status:
 	goose postgres $(DATABASE_DSN) -dir ./migrations status
