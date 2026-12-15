@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
@@ -19,6 +20,9 @@ type Metric struct {
 	Value *float64 `json:"value,omitempty"`
 	hash  string
 }
+
+var calculatedHashes = map[string]string{}
+var mx sync.RWMutex
 
 func (metric *Metric) UpdateDelta(value int64) int64 {
 	*metric.Delta += value
@@ -83,5 +87,17 @@ func NewMetric(id string, mtype string) *Metric {
 }
 
 func GetMetricHash(id string) string {
-	return fmt.Sprintf("%x", md5.Sum([]byte(id)))
+	mx.RLock()
+	if metric, ok := calculatedHashes[id]; ok {
+		mx.RUnlock()
+		return metric
+	}
+	mx.RUnlock()
+
+	metric := fmt.Sprintf("%x", md5.Sum([]byte(id)))
+	mx.Lock()
+	calculatedHashes[id] = metric
+	mx.Unlock()
+
+	return metric
 }

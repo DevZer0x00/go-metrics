@@ -6,13 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"go-metrics/internal/config"
+	"go-metrics/internal/event"
 	"go-metrics/internal/routes"
 	"go-metrics/internal/service"
+	"go-metrics/internal/service/audit"
 	"net/http"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/rs/zerolog"
+	"resty.dev/v3"
 )
 
 func RunServer(ctx context.Context, environments []string, arguments []string, logger *zerolog.Logger) error {
@@ -48,8 +51,30 @@ func RunServer(ctx context.Context, environments []string, arguments []string, l
 	}
 	defer metricsService.Close(ctx)
 
+	dispatcher := event.NewDispatcher(logger)
+	if cfg.Audit.FilePath != "" {
+		auditFile, err := audit.NewAuditFileMetricUpdateListener(cfg.Audit.FilePath)
+		if err != nil {
+			return err
+		}
+
+		err = dispatcher.AddListener(auditFile)
+		if err != nil {
+			return err
+		}
+	}
+	if cfg.Audit.URL != "" {
+		auditClient := resty.New().SetBaseURL(cfg.Audit.URL)
+		auditRemote := audit.NewAuditRemoteMetricUpdateListener(auditClient)
+
+		err = dispatcher.AddListener(auditRemote)
+		if err != nil {
+			return err
+		}
+	}
+
 	pinger := service.PingerFactory(db, cfg.Persistence)
-	router := routes.NewRouter(metricsService, cfg.HeaderHashKey, pinger, logger)
+	router := routes.NewRouter(dispatcher, metricsService, cfg.HeaderHashKey, pinger, logger)
 
 	server := &http.Server{
 		Addr:    cfg.Addr.Addr,

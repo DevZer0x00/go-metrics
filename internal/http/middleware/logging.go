@@ -1,8 +1,6 @@
 package middleware
 
 import (
-	"bytes"
-	"io"
 	"net/http"
 	"time"
 
@@ -39,20 +37,13 @@ func LoggingMiddleware(logger *zerolog.Logger) func(next http.Handler) http.Hand
 				status:         0,
 			}
 
-			bodyBytes, err := io.ReadAll(r.Body)
-			if err != nil {
-				http.Error(w, "cant read body", http.StatusBadRequest)
-				return
-			}
-
-			r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-
 			next.ServeHTTP(writer, r)
 			endTime := time.Since(startTime)
 
 			logger.Info().
 				Str("requestMethod", r.Method).
 				Str("requestUri", r.URL.RequestURI()).
+				Int("status", writer.status).
 				Dur("responseTime", endTime).
 				Msg("Incoming request")
 		})

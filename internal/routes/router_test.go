@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"go-metrics/internal/event"
 	"go-metrics/internal/model"
 	"go-metrics/internal/repository"
 	"go-metrics/internal/service"
@@ -104,8 +105,9 @@ func TestUpdateFromPathHandlerParameters(t *testing.T) {
 				),
 			)
 			metricsService := service.NewMetricsService(storage, memStoragePersister, &logger)
+			dispatcher := event.NewDispatcher(&logger)
 
-			r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+			r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 			r.ServeHTTP(recorder, request)
 
 			response := recorder.Result()
@@ -256,8 +258,9 @@ func TestUpdateFromJSONHandlerFunc(t *testing.T) {
 					),
 				)
 				metricsService := service.NewMetricsService(storage, memStoragePersister, &logger)
+				dispatcher := event.NewDispatcher(&logger)
 
-				r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+				r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 				recorder := httptest.NewRecorder()
 				r.ServeHTTP(recorder, request)
 
@@ -410,8 +413,9 @@ func TestUpdatesFromJSONHandlerFunc(t *testing.T) {
 					),
 				)
 				metricsService := service.NewMetricsService(storage, memStoragePersister, &logger)
+				dispatcher := event.NewDispatcher(&logger)
 
-				r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+				r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 				recorder := httptest.NewRecorder()
 				r.ServeHTTP(recorder, request)
 
@@ -501,7 +505,6 @@ func TestGetMetricHandler(t *testing.T) {
 					fmt.Sprintf("service%s.db", time.Now().Format("20060102150405")),
 				),
 			)
-			metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
 
 			if test.Metric != nil {
 				err := repo.Save(t.Context(), test.Metric)
@@ -511,7 +514,10 @@ func TestGetMetricHandler(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, test.Path, nil)
 			recorder := httptest.NewRecorder()
 
-			r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+			metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
+			dispatcher := event.NewDispatcher(&logger)
+
+			r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 			r.ServeHTTP(recorder, request)
 
 			response := recorder.Result()
@@ -620,7 +626,6 @@ func TestGetMetricValueHandler(t *testing.T) {
 					fmt.Sprintf("service%s.db", time.Now().Format("20060102150405")),
 				),
 			)
-			metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
 
 			if test.Metric != nil {
 				err := repo.Save(t.Context(), test.Metric)
@@ -635,7 +640,10 @@ func TestGetMetricValueHandler(t *testing.T) {
 
 			recorder := httptest.NewRecorder()
 
-			r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+			metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
+			dispatcher := event.NewDispatcher(&logger)
+
+			r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 			r.ServeHTTP(recorder, request)
 
 			response := recorder.Result()
@@ -672,7 +680,6 @@ func TestAllMetricsHandler(t *testing.T) {
 			fmt.Sprintf("service%s.db", time.Now().Format("20060102150405")),
 		),
 	)
-	metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
 
 	metric1, _ := repo.GetOrRegister(t.Context(), model.Counter, "counter1")
 	metric2, _ := repo.GetOrRegister(t.Context(), model.Counter, "counter2")
@@ -691,7 +698,10 @@ func TestAllMetricsHandler(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	recorder := httptest.NewRecorder()
 
-	r := NewRouter(metricsService, "", &service.NopPinger{}, &logger)
+	metricsService := service.NewMetricsService(repo, memStoragePersister, &logger)
+	dispatcher := event.NewDispatcher(&logger)
+
+	r := NewRouter(dispatcher, metricsService, "", &service.NopPinger{}, &logger)
 	r.ServeHTTP(recorder, request)
 
 	response := recorder.Result()
