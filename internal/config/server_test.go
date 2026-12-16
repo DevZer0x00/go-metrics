@@ -28,7 +28,7 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "",
 						RestoreOnStart:  false,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "",
 					},
 					Interval: 300,
@@ -64,7 +64,7 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "/tmp/server.db",
 						RestoreOnStart:  true,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "localhost",
 					},
 					Interval: 1000,
@@ -116,7 +116,7 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "",
 						RestoreOnStart:  true,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "localhost1",
 					},
 					Interval: 300,

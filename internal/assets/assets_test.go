@@ -9,8 +9,6 @@ import (
 )
 
 func TestGetTemplates(t *testing.T) {
-	templates = nil
-
 	tmpls, err := getTemplates()
 	require.NoError(t, err)
 	require.NotNil(t, tmpls)
@@ -23,10 +21,9 @@ func TestGetTemplates(t *testing.T) {
 }
 
 func TestExecuteGetAllMetricsTemplate(t *testing.T) {
-	templates = nil
 	var buf bytes.Buffer
 
-	data := []*GetAlMetricsTemplateData{
+	data := []*GetAllMetricsTemplateData{
 		{Name: "Alloc", Value: "1024"},
 		{Name: "Sys", Value: "2048"},
 	}

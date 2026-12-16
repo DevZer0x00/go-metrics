@@ -44,6 +44,44 @@ type MetricsService struct {
 	syncPersister       bool
 }
 
+func NewMetricsService(repository MetricRepository, persister MetricRepositoryPersister, logger *zerolog.Logger) *MetricsService {
+	validate := validator.New()
+	_ = validate.RegisterValidation("notblank", validators.NotBlank)
+	_ = validate.RegisterValidation(
+		"checkMetricValue",
+		func(fl validator.FieldLevel) bool {
+			parentField := fl.Parent()
+
+			switch parentField.FieldByName("MType").String() {
+			case model.Counter:
+				return !parentField.FieldByName("Delta").IsNil()
+			case model.Gauge:
+				return !parentField.FieldByName("Value").IsNil()
+			}
+
+			return true
+		},
+		true,
+	)
+
+	validate.RegisterStructValidationMapRules(
+		map[string]string{
+			"ID":    "required,notblank",
+			"MType": fmt.Sprintf("required,oneof=%s %s", model.Counter, model.Gauge),
+			"Delta": "checkMetricValue",
+			"Value": "checkMetricValue",
+		},
+		model.Metric{},
+	)
+
+	return &MetricsService{
+		repository:          repository,
+		repositoryPersister: persister,
+		validate:            validate,
+		logger:              logger,
+	}
+}
+
 func CheckMetricType(metricType string) error {
 	if _, exists := allowedMetricTypes[metricType]; !exists {
 		return ErrInvalidMetricType
@@ -141,13 +179,6 @@ func (service *MetricsService) UpdateFromModels(ctx context.Context, metrics []*
 	return nil
 }
 
-func (service *MetricsService) flushPersister(ctx context.Context) {
-	err := service.repositoryPersister.Flush(ctx)
-	if err != nil {
-		service.logger.Error().Err(err).Msg("failed to flush memory storage")
-	}
-}
-
 func (service *MetricsService) InitPersister(ctx context.Context, persistInterval uint64) error {
 	err := service.repositoryPersister.Init(ctx)
 	if err != nil {
@@ -182,40 +213,9 @@ func (service *MetricsService) Close(ctx context.Context) {
 	service.flushPersister(ctx)
 }
 
-func NewMetricsService(repository MetricRepository, persister MetricRepositoryPersister, logger *zerolog.Logger) *MetricsService {
-	validate := validator.New()
-	_ = validate.RegisterValidation("notblank", validators.NotBlank)
-	_ = validate.RegisterValidation(
-		"checkMetricValue",
-		func(fl validator.FieldLevel) bool {
-			parentField := fl.Parent()
-
-			switch parentField.FieldByName("MType").String() {
-			case model.Counter:
-				return !parentField.FieldByName("Delta").IsNil()
-			case model.Gauge:
-				return !parentField.FieldByName("Value").IsNil()
-			}
-
-			return true
-		},
-		true,
-	)
-
-	validate.RegisterStructValidationMapRules(
-		map[string]string{
-			"ID":    "required,notblank",
-			"MType": fmt.Sprintf("required,oneof=%s %s", model.Counter, model.Gauge),
-			"Delta": "checkMetricValue",
-			"Value": "checkMetricValue",
-		},
-		model.Metric{},
-	)
-
-	return &MetricsService{
-		repository:          repository,
-		repositoryPersister: persister,
-		validate:            validate,
-		logger:              logger,
+func (service *MetricsService) flushPersister(ctx context.Context) {
+	err := service.repositoryPersister.Flush(ctx)
+	if err != nil {
+		service.logger.Error().Err(err).Msg("failed to flush memory storage")
 	}
 }

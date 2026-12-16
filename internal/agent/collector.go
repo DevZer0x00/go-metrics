@@ -90,7 +90,7 @@ func (collector *collector) CollectMemMetrics(ctx context.Context) error {
 
 		metric, _ := collector.storage.GetOrRegister(ctx, model.Gauge, fieldName)
 		metric.UpdateValue(value)
-		_ = collector.storage.Save(ctx, random)
+		_ = collector.storage.Save(ctx, metric)
 	}
 
 	return nil

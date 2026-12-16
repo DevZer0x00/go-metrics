@@ -17,11 +17,15 @@ type hasherResponseWriter struct {
 func (w *hasherResponseWriter) Write(data []byte) (int, error) {
 	hasher := hmac.New(sha256.New, []byte(w.hashKey))
 	hasher.Write(data)
+
 	w.Header().Set("HashSHA256", hex.EncodeToString(hasher.Sum(nil)))
 
 	return w.ResponseWriter.Write(data)
 }
 
+// HashCheckerMiddleware возвращает HTTP middleware, которое проверяет целостность
+// и подлинность входящих запросов по заголовку `HashSHA256` с использованием HMAC-SHA256,
+// а также подписывает исходящие ответы.
 func HashCheckerMiddleware(hashKey string) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

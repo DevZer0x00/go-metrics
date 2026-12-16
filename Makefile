@@ -2,7 +2,12 @@ include .env
 
 MIGRATION_NAME := $(word 2, $(MAKECMDGOALS))
 
-.PHONY: migration_up migration_create test_unit test_integration coverage cover_total coverage_html
+.PHONY: migration_up migration_create test_unit test_integration coverage cover_total coverage_html gen_doc
+
+gen_doc:
+	gomarkdoc -e --output README.md ./internal/...
+gen_swagger:
+	swag init -g internal/routes/router.go -o api --parseInternal
 
 test_unit:
 	go test -count=1 ./...

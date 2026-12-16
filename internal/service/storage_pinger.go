@@ -11,6 +11,10 @@ type Pinger interface {
 
 type NopPinger struct{}
 
+func NewDBPinger(db *sql.DB) *DBPinger {
+	return &DBPinger{db: db}
+}
+
 func (p *NopPinger) Ping(ctx context.Context) error {
 	return nil
 }
@@ -21,8 +25,4 @@ type DBPinger struct {
 
 func (p *DBPinger) Ping(ctx context.Context) error {
 	return p.db.PingContext(ctx)
-}
-
-func NewDBPinger(db *sql.DB) *DBPinger {
-	return &DBPinger{db: db}
 }

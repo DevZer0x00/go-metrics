@@ -1,3 +1,5 @@
+// Package app отвечает за инициализацию, запуск и корректное завершение работы
+// HTTP-сервера сбора метрик.
 package app
 
 import (
@@ -18,6 +20,12 @@ import (
 	"resty.dev/v3"
 )
 
+// RunServer разбирает конфигурацию сервера из переменных окружения и аргументов командной строки
+// и запускает HTTP-сервер.
+//
+// При отмене переданного контекста ctx выполняется graceful shutdown HTTP-сервера
+// с таймаутом 5 секунд и закрытием зависимостей. Возвращает ошибку при сбое инициализации
+// или аварийной остановке сервера.
 func RunServer(ctx context.Context, environments []string, arguments []string, logger *zerolog.Logger) error {
 	cfg, err := config.ParseServerOptions(environments, arguments)
 	if err != nil {
@@ -65,6 +73,12 @@ func RunServer(ctx context.Context, environments []string, arguments []string, l
 	}
 	if cfg.Audit.URL != "" {
 		auditClient := resty.New().SetBaseURL(cfg.Audit.URL)
+		defer func(auditClient *resty.Client) {
+			err := auditClient.Close()
+			if err != nil {
+				logger.Error().Err(err).Msg("close audit client")
+			}
+		}(auditClient)
 		auditRemote := audit.NewAuditRemoteMetricUpdateListener(auditClient)
 
 		err = dispatcher.AddListener(auditRemote)

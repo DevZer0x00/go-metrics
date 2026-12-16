@@ -41,7 +41,7 @@ func BenchmarkGzipEncodedMiddleware_Batch(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/updates/", bytes.NewReader(compressed))
 		req.Header.Set("Content-Encoding", "gzip")
 		rec := httptest.NewRecorder()

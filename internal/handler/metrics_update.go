@@ -16,24 +16,43 @@ import (
 	"github.com/rs/zerolog"
 )
 
+// MetricsUpdateEventName определяет имя события аудита, публикуемого при обновлении метрик.
 var MetricsUpdateEventName = event.EventName("metrics_update")
 
+// MetricsUpdateEvent представляет событие обновления одной или нескольких метрик.
 type MetricsUpdateEvent struct {
-	Metrics   []string `json:"metrics"`
-	IPAddress string   `json:"ip_address"`
-	Timestamp int64    `json:"ts"`
+	// Metrics содержит список идентификаторов обновлённых метрик.
+	Metrics []string `json:"metrics"`
+	// IPAddress содержит IP-адрес клиента, инициировавшего обновление.
+	IPAddress string `json:"ip_address"`
+	// Timestamp хранит время события в формате Unix timestamp (в секундах).
+	Timestamp int64 `json:"ts"`
 }
 
+// Name возвращает уникальное имя события [MetricsUpdateEventName].
 func (e *MetricsUpdateEvent) Name() event.EventName {
 	return MetricsUpdateEventName
 }
 
+// UpdateMetricsHandler предоставляет HTTP-обработчики для создания и обновления
+// одиночных метрик и пакетов метрик.
 type UpdateMetricsHandler struct {
 	service    *service.MetricsService
 	dispatcher *event.Dispatcher
 	logger     *zerolog.Logger
 }
 
+// NewUpdateMetricsHandler создаёт новый экземпляр [UpdateMetricsHandler]
+func NewUpdateMetricsHandler(dispatcher *event.Dispatcher, service *service.MetricsService, logger *zerolog.Logger) *UpdateMetricsHandler {
+	return &UpdateMetricsHandler{
+		service:    service,
+		dispatcher: dispatcher,
+		logger:     logger,
+	}
+}
+
+// UpdateFromPathHandlerFunc возвращает [http.HandlerFunc] для обработки POST-запросов
+// вида `/update/{type}/{name}/{value}`.
 func (h *UpdateMetricsHandler) UpdateFromPathHandlerFunc() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricType, metricName, metricValue := getMetricsParams(r)
@@ -53,8 +72,10 @@ func (h *UpdateMetricsHandler) UpdateFromPathHandlerFunc() http.HandlerFunc {
 			}
 		} else if errors.Is(err, service.ErrInvalidMetricValue) {
 			badRequest(w)
+			return
 		} else if err != nil {
 			internalError(w, h.logger, "update metrics", err)
+			return
 		}
 
 		h.dispatchMetricsUpdate(r, metricName)
@@ -62,6 +83,8 @@ func (h *UpdateMetricsHandler) UpdateFromPathHandlerFunc() http.HandlerFunc {
 	}
 }
 
+// UpdateFromJSONHandlerFunc возвращает [http.HandlerFunc] для обработки POST-запросов `/update/`,
+// принимающих JSON-объект [model.Metric] в теле запроса.
 func (h *UpdateMetricsHandler) UpdateFromJSONHandlerFunc() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
@@ -101,6 +124,8 @@ func (h *UpdateMetricsHandler) UpdateFromJSONHandlerFunc() http.HandlerFunc {
 	}
 }
 
+// UpdateBatchFromJSONHandlerFunc возвращает [http.HandlerFunc] для обработки POST-запросов `/updates/`,
+// принимающих JSON-массив структур [model.Metric] для пакетного обновления.
 func (h *UpdateMetricsHandler) UpdateBatchFromJSONHandlerFunc() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
@@ -145,21 +170,18 @@ func (h *UpdateMetricsHandler) UpdateBatchFromJSONHandlerFunc() http.HandlerFunc
 }
 
 func (h *UpdateMetricsHandler) dispatchMetricsUpdate(r *http.Request, metricIds ...string) {
-	err := h.dispatcher.Dispatch(context.WithoutCancel(r.Context()), &MetricsUpdateEvent{
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		ip = r.RemoteAddr
+	}
+
+	err = h.dispatcher.Dispatch(context.WithoutCancel(r.Context()), &MetricsUpdateEvent{
 		Metrics:   metricIds,
-		IPAddress: net.ParseIP(r.RemoteAddr).String(),
+		IPAddress: ip,
 		Timestamp: time.Now().Unix(),
 	})
 
 	if err != nil {
 		h.logger.Err(err).Msg("dispatch metrics")
-	}
-}
-
-func NewUpdateMetricsHandler(dispatcher *event.Dispatcher, service *service.MetricsService, logger *zerolog.Logger) *UpdateMetricsHandler {
-	return &UpdateMetricsHandler{
-		service:    service,
-		dispatcher: dispatcher,
-		logger:     logger,
 	}
 }

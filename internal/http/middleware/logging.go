@@ -27,6 +27,9 @@ func (w *loggingResponseWriter) Write(data []byte) (int, error) {
 	return size, err
 }
 
+// LoggingMiddleware возвращает HTTP middleware, которое замеряет время обработки
+// входящего запроса и записывает в logger структурированную запись уровня Info
+// с HTTP-методом, URI, кодом статуса ответа и длительностью выполнения.
 func LoggingMiddleware(logger *zerolog.Logger) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
