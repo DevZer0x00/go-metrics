@@ -28,10 +28,14 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "",
 						RestoreOnStart:  false,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "",
 					},
 					Interval: 300,
+				},
+				Audit: &ServerAudit{
+					FilePath: "",
+					URL:      "",
 				},
 			},
 			HasError: false,
@@ -60,10 +64,14 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "/tmp/server.db",
 						RestoreOnStart:  true,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "localhost",
 					},
 					Interval: 1000,
+				},
+				Audit: &ServerAudit{
+					FilePath: "",
+					URL:      "",
 				},
 			},
 			HasError: false,
@@ -84,6 +92,8 @@ func TestParseServerCliOptions(t *testing.T) {
 				"ADDRESS=127.0.0.1",
 				"RESTORE_ON_START=true",
 				"DATABASE_DSN=localhost1",
+				"AUDIT_FILE=test1.json",
+				"AUDIT_URL=localhost1",
 			},
 			Arguments: []string{
 				"-a",
@@ -91,6 +101,10 @@ func TestParseServerCliOptions(t *testing.T) {
 				"-r",
 				"false",
 				"-d",
+				"localhost",
+				"-audit-file",
+				"test.json",
+				"-aufit-url",
 				"localhost",
 			},
 			Config: &ServerConfig{
@@ -102,10 +116,14 @@ func TestParseServerCliOptions(t *testing.T) {
 						StorageFilePath: "",
 						RestoreOnStart:  true,
 					},
-					Database: &ServerDatabasePersistense{
+					Database: &ServerDatabasePersistenсe{
 						DSN: "localhost1",
 					},
 					Interval: 300,
+				},
+				Audit: &ServerAudit{
+					FilePath: "test1.json",
+					URL:      "localhost1",
 				},
 			},
 			HasError: false,

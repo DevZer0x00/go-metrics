@@ -7,22 +7,34 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+// PollConfig содержит параметры периодичности сбора метрик агентом.
 type PollConfig struct {
+	// Interval задаёт интервал сбора метрик в секундах (переменная окружения POLL_INTERVAL).
 	Interval uint64 `env:"POLL_INTERVAL"`
 }
 
+// ReportConfig содержит параметры периодичности отправки метрик на сервер.
 type ReportConfig struct {
+	// Interval задаёт интервал отправки отчётов с метриками в секундах (переменная окружения REPORT_INTERVAL).
 	Interval uint64 `env:"REPORT_INTERVAL"`
 }
 
+// AgentConfig содержит все настройки агента сбора/отправки метрик
 type AgentConfig struct {
-	ServerAddr    *ServerAddr
-	Poll          *PollConfig
-	Report        *ReportConfig
+	// ServerAddr смотреть [ServerAddr]
+	ServerAddr *ServerAddr
+	// Poll смотреть [PollConfig]
+	Poll *PollConfig
+	// Report смотреть [ReportConfig]
+	Report *ReportConfig
+	// HeaderHashKey задаёт секретный ключ для вычисления HMAC-SHA256 подписи запросов (переменная окружения KEY).
 	HeaderHashKey string `env:"KEY"`
-	RateLimit     uint64 `env:"RATE_LIMIT"`
+	// RateLimit ограничивает максимальное число одновременно исходящих запросов на сервер (переменная окружения RATE_LIMIT).
+	RateLimit uint64 `env:"RATE_LIMIT"`
 }
 
+// ParseAgentOptions разбирает конфигурацию агента из аргументов командной строки arguments
+// и переменных окружения environments.
 func ParseAgentOptions(environments []string, arguments []string) (*AgentConfig, error) {
 	cfg := &AgentConfig{
 		ServerAddr: &ServerAddr{

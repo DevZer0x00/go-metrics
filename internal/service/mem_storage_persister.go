@@ -20,6 +20,15 @@ type MemMetricsPersister struct {
 	logger          *zerolog.Logger
 }
 
+func NewMetricsPersister(storage *repository.MemStorage, logger *zerolog.Logger, loadOnInit bool, storageFilePath string) *MemMetricsPersister {
+	return &MemMetricsPersister{
+		storage:         storage,
+		loadOnInit:      loadOnInit,
+		storageFilePath: storageFilePath,
+		logger:          logger,
+	}
+}
+
 func (m *MemMetricsPersister) Init(ctx context.Context) error {
 	storageFile, err := os.OpenFile(m.storageFilePath, os.O_CREATE|os.O_RDONLY, 0666)
 	if err != nil {
@@ -106,13 +115,4 @@ func (m *MemMetricsPersister) Flush(ctx context.Context) error {
 	}
 
 	return nil
-}
-
-func NewMetricsPersister(storage *repository.MemStorage, logger *zerolog.Logger, loadOnInit bool, storageFilePath string) *MemMetricsPersister {
-	return &MemMetricsPersister{
-		storage:         storage,
-		loadOnInit:      loadOnInit,
-		storageFilePath: storageFilePath,
-		logger:          logger,
-	}
 }

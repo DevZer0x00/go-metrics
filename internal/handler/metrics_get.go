@@ -12,11 +12,22 @@ import (
 	"github.com/rs/zerolog"
 )
 
+// GetMetricsHandler предоставляет HTTP-обработчики для чтения значений метрик
+// в текстовом, JSON и HTML форматах.
 type GetMetricsHandler struct {
 	service *service.MetricsService
 	logger  *zerolog.Logger
 }
 
+// NewGetMetricsHandler создаёт новый экземпляр [GetMetricsHandler]
+func NewGetMetricsHandler(service *service.MetricsService, logger *zerolog.Logger) *GetMetricsHandler {
+	return &GetMetricsHandler{
+		service: service,
+		logger:  logger,
+	}
+}
+
+// GetHandlerFunc возвращает [http.HandlerFunc] для обработки запросов с путем вида `/value/{metricType}/{metricName}`.
 func (handler *GetMetricsHandler) GetHandlerFunc() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricType, metricName, _ := getMetricsParams(r)
@@ -46,6 +57,7 @@ func (handler *GetMetricsHandler) GetHandlerFunc() http.HandlerFunc {
 	}
 }
 
+// GetAllMetricsHandlerFunc возвращает [http.HandlerFunc] рендерящего HTLM страницу с метриками.
 func (handler *GetMetricsHandler) GetAllMetricsHandlerFunc() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		all, err := handler.service.GetAll(r.Context())
@@ -54,9 +66,9 @@ func (handler *GetMetricsHandler) GetAllMetricsHandlerFunc() http.HandlerFunc {
 			return
 		}
 
-		metricsData := make([]*assets.GetAlMetricsTemplateData, len(all))
+		metricsData := make([]*assets.GetAllMetricsTemplateData, len(all))
 		for index, metric := range all {
-			metricsData[index] = &assets.GetAlMetricsTemplateData{
+			metricsData[index] = &assets.GetAllMetricsTemplateData{
 				Name:  metric.ID,
 				Value: metric.ValueToString(),
 			}
@@ -71,6 +83,9 @@ func (handler *GetMetricsHandler) GetAllMetricsHandlerFunc() http.HandlerFunc {
 	}
 }
 
+// GetMetricValueHandler возвращает [http.HandlerFunc] для обработки POST-запросов,
+// принимающих JSON-объект [model.Metric] (с полями ID и MType) и возвращающих заполненную
+// структуру метрики в формате `application/json`.
 func (handler *GetMetricsHandler) GetMetricValueHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
@@ -104,12 +119,5 @@ func (handler *GetMetricsHandler) GetMetricValueHandler() http.HandlerFunc {
 			internalError(w, handler.logger, "json encode error", err)
 			return
 		}
-	}
-}
-
-func NewGetMetricsHandler(service *service.MetricsService, logger *zerolog.Logger) *GetMetricsHandler {
-	return &GetMetricsHandler{
-		service: service,
-		logger:  logger,
 	}
 }

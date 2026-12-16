@@ -1,3 +1,5 @@
+// Package app отвечает за инициализацию, запуск и корректное завершение работы
+// HTTP-сервера сбора метрик.
 package app
 
 import (
@@ -6,15 +8,24 @@ import (
 	"errors"
 	"fmt"
 	"go-metrics/internal/config"
+	"go-metrics/internal/event"
 	"go-metrics/internal/routes"
 	"go-metrics/internal/service"
+	"go-metrics/internal/service/audit"
 	"net/http"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/rs/zerolog"
+	"resty.dev/v3"
 )
 
+// RunServer разбирает конфигурацию сервера из переменных окружения и аргументов командной строки
+// и запускает HTTP-сервер.
+//
+// При отмене переданного контекста ctx выполняется graceful shutdown HTTP-сервера
+// с таймаутом 5 секунд и закрытием зависимостей. Возвращает ошибку при сбое инициализации
+// или аварийной остановке сервера.
 func RunServer(ctx context.Context, environments []string, arguments []string, logger *zerolog.Logger) error {
 	cfg, err := config.ParseServerOptions(environments, arguments)
 	if err != nil {
@@ -48,8 +59,36 @@ func RunServer(ctx context.Context, environments []string, arguments []string, l
 	}
 	defer metricsService.Close(ctx)
 
+	dispatcher := event.NewDispatcher(logger)
+	if cfg.Audit.FilePath != "" {
+		auditFile, err := audit.NewAuditFileMetricUpdateListener(cfg.Audit.FilePath)
+		if err != nil {
+			return err
+		}
+
+		err = dispatcher.AddListener(auditFile)
+		if err != nil {
+			return err
+		}
+	}
+	if cfg.Audit.URL != "" {
+		auditClient := resty.New().SetBaseURL(cfg.Audit.URL)
+		defer func(auditClient *resty.Client) {
+			err := auditClient.Close()
+			if err != nil {
+				logger.Error().Err(err).Msg("close audit client")
+			}
+		}(auditClient)
+		auditRemote := audit.NewAuditRemoteMetricUpdateListener(auditClient)
+
+		err = dispatcher.AddListener(auditRemote)
+		if err != nil {
+			return err
+		}
+	}
+
 	pinger := service.PingerFactory(db, cfg.Persistence)
-	router := routes.NewRouter(metricsService, cfg.HeaderHashKey, pinger, logger)
+	router := routes.NewRouter(dispatcher, metricsService, cfg.HeaderHashKey, pinger, logger)
 
 	server := &http.Server{
 		Addr:    cfg.Addr.Addr,

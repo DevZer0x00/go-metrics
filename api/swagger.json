@@ -1,0 +1,382 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "HTTP API сервиса сбора, хранения и получения runtime- и системных метрик.",
+        "title": "Metrics Collection Service API",
+        "contact": {},
+        "version": "1.0"
+    },
+    "host": "localhost:8080",
+    "basePath": "/",
+    "paths": {
+        "/": {
+            "get": {
+                "description": "Рендерит HTML-страницу со списком всех зарегистрированных метрик и их текущих значений.",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Получить HTML-страницу со всеми метриками",
+                "responses": {
+                    "200": {
+                        "description": "HTML-страница со списком метрик",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/ping": {
+            "get": {
+                "description": "Проверяет соединение с базой данных/хранилищем метрик с таймаутом 1 секунда.",
+                "tags": [
+                    "system"
+                ],
+                "summary": "Проверка доступности хранилища",
+                "responses": {
+                    "200": {
+                        "description": "Соединение с хранилищем активно",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Хранилище недоступно",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/update/": {
+            "post": {
+                "description": "Создаёт или обновляет одиночную метрику, переданную в теле запроса в формате JSON.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Обновить метрику в формате JSON",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "HMAC-SHA256 подпись тела запроса (hex)",
+                        "name": "HashSHA256",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Данные метрики для обновления",
+                        "name": "metric",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/model.Metric"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Метрика успешно обновлена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Невалидный JSON, тип или значение метрики, либо неверная подпись HashSHA256",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Не указано имя метрики (id)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/update/{metricType}/{metricName}/{metricValue}": {
+            "post": {
+                "description": "Создаёт или обновляет значение метрики, переданной в сегментах URL. Для counter значение прибавляется к текущему, для gauge — перезаписывается.",
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Обновить метрику через параметры URL",
+                "parameters": [
+                    {
+                        "enum": [
+                            "gauge",
+                            "counter"
+                        ],
+                        "type": "string",
+                        "description": "Тип метрики",
+                        "name": "metricType",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Имя метрики",
+                        "name": "metricName",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Значение метрики (int64 для counter, float64 для gauge)",
+                        "name": "metricValue",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "HMAC-SHA256 подпись тела запроса (hex)",
+                        "name": "HashSHA256",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Метрика успешно обновлена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный тип или значение метрики",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Не указано имя метрики",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/updates/": {
+            "post": {
+                "description": "Атомарно обновляет набор метрик, переданных в виде JSON-массива.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Пакетное обновление метрик в формате JSON",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "HMAC-SHA256 подпись тела запроса (hex)",
+                        "name": "HashSHA256",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Массив метрик для пакетного обновления",
+                        "name": "metrics",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/model.Metric"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Пакет метрик успешно обновлён",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Невалидный JSON, тип или значение метрики, либо неверная подпись HashSHA256",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Не указано имя одной из метрик (id)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/value/": {
+            "post": {
+                "description": "Принимает JSON с полями id и type и возвращает заполненную структуру Metric.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Получить значение метрики в формате JSON",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "HMAC-SHA256 подпись тела запроса (hex)",
+                        "name": "HashSHA256",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Запрос метрики (поля id и type)",
+                        "name": "metric",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/model.Metric"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Найденная метрика со значением",
+                        "schema": {
+                            "$ref": "#/definitions/model.Metric"
+                        }
+                    },
+                    "400": {
+                        "description": "Невалидный JSON или неверная подпись HashSHA256",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Метрика не найдена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/value/{metricType}/{metricName}": {
+            "get": {
+                "description": "Возвращает текущее значение метрики в виде обычного текста по её типу и имени.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "metrics"
+                ],
+                "summary": "Получить значение метрики через URL",
+                "parameters": [
+                    {
+                        "enum": [
+                            "gauge",
+                            "counter"
+                        ],
+                        "type": "string",
+                        "description": "Тип метрики",
+                        "name": "metricType",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Имя метрики",
+                        "name": "metricName",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Строковое представление значения метрики",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Некорректный тип метрики",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Метрика не найдена",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Внутренняя ошибка сервера",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "model.Metric": {
+            "type": "object",
+            "properties": {
+                "delta": {
+                    "description": "Delta хранит приращение или накопленное значение для метрик типа [Counter].",
+                    "type": "integer"
+                },
+                "id": {
+                    "description": "ID задаёт уникальное имя метрики.",
+                    "type": "string"
+                },
+                "type": {
+                    "description": "MType определяет тип метрики ([Counter] или [Gauge]).",
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value хранит текущее значение для метрик типа [Gauge].",
+                    "type": "number"
+                }
+            }
+        }
+    }
+}

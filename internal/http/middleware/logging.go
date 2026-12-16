@@ -1,8 +1,6 @@
 package middleware
 
 import (
-	"bytes"
-	"io"
 	"net/http"
 	"time"
 
@@ -29,6 +27,9 @@ func (w *loggingResponseWriter) Write(data []byte) (int, error) {
 	return size, err
 }
 
+// LoggingMiddleware возвращает HTTP middleware, которое замеряет время обработки
+// входящего запроса и записывает в logger структурированную запись уровня Info
+// с HTTP-методом, URI, кодом статуса ответа и длительностью выполнения.
 func LoggingMiddleware(logger *zerolog.Logger) func(next http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -39,20 +40,13 @@ func LoggingMiddleware(logger *zerolog.Logger) func(next http.Handler) http.Hand
 				status:         0,
 			}
 
-			bodyBytes, err := io.ReadAll(r.Body)
-			if err != nil {
-				http.Error(w, "cant read body", http.StatusBadRequest)
-				return
-			}
-
-			r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
-
 			next.ServeHTTP(writer, r)
 			endTime := time.Since(startTime)
 
 			logger.Info().
 				Str("requestMethod", r.Method).
 				Str("requestUri", r.URL.RequestURI()).
+				Int("status", writer.status).
 				Dur("responseTime", endTime).
 				Msg("Incoming request")
 		})

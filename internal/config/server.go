@@ -7,31 +7,46 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+// ServerAddr содержит сетевой адрес, на котором сервер принимает входящие соединения.
 type ServerAddr struct {
+	// Addr задаёт адрес в формате host:port (переменная окружения ADDRESS).
 	Addr string `env:"ADDRESS"`
 }
 
+// ServerPersistence содержит хранения метрик на сервере
 type ServerPersistence struct {
 	File     *ServerFilePersistence
-	Database *ServerDatabasePersistense
+	Database *ServerDatabasePersistenсe
 	Interval uint64 `env:"STORE_INTERVAL"`
 }
 
+// ServerFilePersistence содержит настройки файлового сохранения и восстановления метрик.
 type ServerFilePersistence struct {
 	StorageFilePath string `env:"FILE_STORAGE_PATH"`
 	RestoreOnStart  bool   `env:"RESTORE"`
 }
 
-type ServerDatabasePersistense struct {
+// ServerDatabasePersistenсe содержит параметры подключения к PostgreSQL для хранения метрик.
+type ServerDatabasePersistenсe struct {
 	DSN string `env:"DATABASE_DSN"`
 }
 
+// ServerAudit содержит настройки приёмников событий аудита при изменении метрик.
+type ServerAudit struct {
+	FilePath string `env:"AUDIT_FILE"`
+	URL      string `env:"AUDIT_URL"`
+}
+
+// ServerConfig параметры конфигурации HTTP-сервера сбора метрик.
 type ServerConfig struct {
 	Addr          *ServerAddr
 	Persistence   *ServerPersistence
 	HeaderHashKey string `env:"KEY"`
+	Audit         *ServerAudit
 }
 
+// ParseServerOptions разбирает конфигурацию сервера из аргументов командной строки arguments
+// и переменных окружения environments.
 func ParseServerOptions(environments []string, arguments []string) (*ServerConfig, error) {
 	cfg := &ServerConfig{
 		Addr: &ServerAddr{
@@ -42,10 +57,14 @@ func ParseServerOptions(environments []string, arguments []string) (*ServerConfi
 				StorageFilePath: "",
 				RestoreOnStart:  false,
 			},
-			Database: &ServerDatabasePersistense{
+			Database: &ServerDatabasePersistenсe{
 				DSN: "",
 			},
 			Interval: 300,
+		},
+		Audit: &ServerAudit{
+			FilePath: "",
+			URL:      "",
 		},
 	}
 
@@ -59,6 +78,9 @@ func ParseServerOptions(environments []string, arguments []string) (*ServerConfi
 	fs.StringVar(&cfg.Persistence.Database.DSN, "d", cfg.Persistence.Database.DSN, "database connection string")
 
 	fs.StringVar(&cfg.HeaderHashKey, "k", cfg.HeaderHashKey, "header hash key")
+
+	fs.StringVar(&cfg.Audit.FilePath, "audit-file", cfg.Audit.FilePath, "audit file path")
+	fs.StringVar(&cfg.Audit.URL, "audit-url", cfg.Audit.URL, "audit url")
 
 	err := fs.Parse(arguments)
 	if err != nil {

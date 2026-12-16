@@ -1,34 +1,32 @@
+// Package assets предоставляет встроенные HTML-шаблоны и функции для их рендеринга.
 package assets
 
 import (
 	"embed"
 	"html/template"
 	"io"
+	"sync"
 )
 
+// templatesFS содержит встроенные HTML-шаблоны из каталога html.
+//
 //go:embed html/**/*.tmpl
 var templatesFS embed.FS
-var templates *template.Template
 
-type GetAlMetricsTemplateData struct {
+var getTemplates = sync.OnceValues(func() (*template.Template, error) {
+	return template.ParseFS(templatesFS, "html/**/*.tmpl")
+})
+
+// GetAllMetricsTemplateData описывает данные одной метрики для отображения
+// в HTML-шаблоне списка всех метрик.
+type GetAllMetricsTemplateData struct {
 	Name  string
 	Value string
 }
 
-func getTemplates() (*template.Template, error) {
-	if templates == nil {
-		tmpls, err := template.ParseFS(templatesFS, "html/**/*.tmpl")
-		if err != nil {
-			return nil, err
-		}
-
-		templates = tmpls
-	}
-
-	return templates, nil
-}
-
-func ExecuteGetAllMetricsTemplate(w io.Writer, data []*GetAlMetricsTemplateData) error {
+// ExecuteGetAllMetricsTemplate рендерит HTML-шаблон `metrics_list.tmpl` со списком метрик data
+// и записывает результат в w.
+func ExecuteGetAllMetricsTemplate(w io.Writer, data []*GetAllMetricsTemplateData) error {
 	tmpls, err := getTemplates()
 	if err != nil {
 		return err

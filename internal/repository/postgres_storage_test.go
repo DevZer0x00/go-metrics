@@ -19,7 +19,7 @@ import (
 func openAndPrepareDB(t *testing.T) *sql.DB {
 	t.Helper()
 
-	dsn := os.Getenv("DATABASE_URL")
+	dsn := os.Getenv("DATABASE_DSN")
 	if dsn == "" {
 		t.Skip("DATABASE_URL environment variable not set")
 	}

@@ -18,12 +18,62 @@ import (
 	"github.com/rs/zerolog"
 )
 
+// PostgresStorage реализует хранилище метрик на базе PostgreSQL с автоматическим
+// применением миграций и повторным выполнением запросов при транзиентных сбоях БД.
 type PostgresStorage struct {
 	db              *sql.DB
 	logger          *zerolog.Logger
 	retryableHelper *helper.RetryableHelper
 }
 
+// NewPostgresStorage накатывает миграции схемы базы данных через [migrations.RunMigrations]
+// и инициализирует новый экземпляр [PostgresStorage].
+func NewPostgresStorage(db *sql.DB, logger *zerolog.Logger) (*PostgresStorage, error) {
+	err := migrations.RunMigrations(db)
+	if err != nil {
+		return nil, err
+	}
+
+	retryableHelper := helper.NewRetryableHelper(
+		&helper.StandardSleeper{},
+		func(err error) bool {
+			var pgErr *pgconn.PgError
+
+			if errors.As(err, &pgErr) {
+				switch pgErr.Code {
+				case pgerrcode.ConnectionException,
+					pgerrcode.ConnectionDoesNotExist,
+					pgerrcode.SQLServerRejectedEstablishmentOfSQLConnection,
+					pgerrcode.ConnectionFailure,
+					pgerrcode.SQLClientUnableToEstablishSQLConnection,
+					pgerrcode.TransactionResolutionUnknown,
+					pgerrcode.ProtocolViolation,
+					pgerrcode.SerializationFailure,
+					pgerrcode.DeadlockDetected:
+					return true
+				}
+			}
+
+			return false
+		},
+		[]time.Duration{
+			time.Second,
+			time.Second * 3,
+			time.Second * 5,
+		},
+		logger,
+	)
+
+	return &PostgresStorage{
+		db:              db,
+		logger:          logger,
+		retryableHelper: retryableHelper,
+	}, nil
+}
+
+// GetOrRegister запрашивает метрику с типом mtype и идентификатором id из таблицы `metric`.
+// Если запись в БД отсутствует, возвращает новую инициализированную
+// нулевым значением метрику [model.NewMetric] без сохранения в БД.
 func (ps *PostgresStorage) GetOrRegister(ctx context.Context, mtype, id string) (*model.Metric, error) {
 	var (
 		row   *sql.Row
@@ -58,6 +108,7 @@ func (ps *PostgresStorage) GetOrRegister(ctx context.Context, mtype, id string) 
 	return metric, err
 }
 
+// All возвращает срез всех метрик
 func (ps *PostgresStorage) All(ctx context.Context) ([]*model.Metric, error) {
 	var (
 		err    error
@@ -66,12 +117,14 @@ func (ps *PostgresStorage) All(ctx context.Context) ([]*model.Metric, error) {
 	)
 
 	err = ps.retryableHelper.Run(ctx, func() error {
-		rows, err = ps.db.Query(
+		rows, err = ps.db.QueryContext(
+			ctx,
 			"SELECT id, mtype, delta, value FROM metric ORDER BY mtype, hash",
 		)
 		if err != nil {
 			return err
 		}
+		defer rows.Close()
 
 		models = make([]*model.Metric, 0)
 
@@ -92,11 +145,10 @@ func (ps *PostgresStorage) All(ctx context.Context) ([]*model.Metric, error) {
 		return nil
 	})
 
-	defer rows.Close()
-
 	return models, err
 }
 
+// Has проверяет наличие записи для метрики с типом mtype и именем name
 func (ps *PostgresStorage) Has(ctx context.Context, mtype, name string) (bool, error) {
 	var (
 		row *sql.Row
@@ -126,6 +178,7 @@ func (ps *PostgresStorage) Has(ctx context.Context, mtype, name string) (bool, e
 	return has, nil
 }
 
+// Save сохраняет или перезаписывает метрику metric в хранилище.
 func (ps *PostgresStorage) Save(ctx context.Context, metric *model.Metric) error {
 	switch metric.MType {
 	case model.Counter:
@@ -165,7 +218,12 @@ func (ps *PostgresStorage) Save(ctx context.Context, metric *model.Metric) error
 	return nil
 }
 
+// UpdateAndSaveBatch сохраняет переданный срез метрик metrics
 func (ps *PostgresStorage) UpdateAndSaveBatch(ctx context.Context, metrics []*model.Metric) error {
+	if len(metrics) == 0 {
+		return nil
+	}
+
 	var (
 		counters, gauges []*model.Metric
 	)
@@ -234,47 +292,4 @@ func (ps *PostgresStorage) UpdateAndSaveBatch(ctx context.Context, metrics []*mo
 
 		return tx.Commit()
 	})
-}
-
-func NewPostgresStorage(db *sql.DB, logger *zerolog.Logger) (*PostgresStorage, error) {
-	err := migrations.RunMigrations(db)
-	if err != nil {
-		return nil, err
-	}
-
-	retryableHelper := helper.NewRetryableHelper(
-		&helper.StandardSleeper{},
-		func(err error) bool {
-			var pgErr *pgconn.PgError
-
-			if errors.As(err, &pgErr) {
-				switch pgErr.Code {
-				case pgerrcode.ConnectionException,
-					pgerrcode.ConnectionDoesNotExist,
-					pgerrcode.SQLServerRejectedEstablishmentOfSQLConnection,
-					pgerrcode.ConnectionFailure,
-					pgerrcode.SQLClientUnableToEstablishSQLConnection,
-					pgerrcode.TransactionResolutionUnknown,
-					pgerrcode.ProtocolViolation,
-					pgerrcode.SerializationFailure,
-					pgerrcode.DeadlockDetected:
-					return true
-				}
-			}
-
-			return false
-		},
-		[]time.Duration{
-			time.Second,
-			time.Second * 3,
-			time.Second * 5,
-		},
-		logger,
-	)
-
-	return &PostgresStorage{
-		db:              db,
-		logger:          logger,
-		retryableHelper: retryableHelper,
-	}, nil
 }
